@@ -959,7 +959,7 @@ export class SikkaClient {
   /**
    * Make an authenticated POST request to the Sikka API.
    */
-  async post<T>(endpoint: string, body: object): Promise<T> {
+  async post<T>(endpoint: string, body: Record<string, unknown>): Promise<T> {
     const log = getLogger();
 
     await this.ensureAuthenticated();

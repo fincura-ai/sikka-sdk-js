@@ -354,7 +354,7 @@ Fields are optional on this shared type when Sikka marks them unsupported or opt
 |------|------|----------|-------------|
 | `claim_sr_no` | string | ✓ | Claim id. Must already exist. |
 | `practice_id` | string | ✓ | Practice id from the Practices API |
-| `payment_amount` | string | ✓ | Amount string. Pipe-separated per procedure. Documented format `xx.x`. |
+| `payment_amount` | string | | Amount string. Pipe-separated per procedure. Documented format `xx.x`. WinOMS may omit it when `is_denial` is `'true'`. DSN may leave it blank for a write-off-only or debit-adjustment-only command. |
 | `is_payment_by_procedure_code` | `'true' \| 'false'` | | Optional for Eaglesoft, Sensei Cloud, and DSN. Tracker and WinOMS must send `'true'`. |
 | `transaction_sr_no` | string | | Pipe-separated transaction ids. Required when paying by procedure. |
 | `claim_payment_date` | string | | `yyyy-MM-dd`. Optional for Eaglesoft, Sensei Cloud, and DSN. |
@@ -396,6 +396,14 @@ Fields are optional on this shared type when Sikka marks them unsupported or opt
 | `credit_adjustment_payment_type_id` | string | | WinOMS credit-adjustment type code. Pairs with `credit_adjustment_type`. |
 | `credit_adjustment_action` | string | | WinOMS. Pipe-separated, aligned with `credit_adjustment_transaction_sr_no`. |
 | `user` | string | | Active `user_id` from `pms_users`. Eaglesoft optional, WinOMS required. |
+| `is_debit_adjustment_writeback` | `'true' \| 'false'` | | Not supported for Tracker or Sensei Cloud. Eaglesoft rejects `'true'`. WinOMS must send true or false. When `'true'`, DSN requires a non-zero `debit_adjustment_amount`. |
+| `debit_adjustment_amount` | string | | `xx.xx`. WinOMS: required when the debit-adjustment flag is `'true'`, unless that section is a denial. Pipe-separated, one value per procedure, each non-zero. |
+| `debit_adjustment_date` | string | | `yyyy-MM-dd`. Required for Open Dental and WinOMS when posting a debit adjustment. Not supported for Sensei Cloud. |
+| `debit_adjustment_type` | string | | Debit adjustment type id. WinOMS pairs it with `debit_adjustment_payment_type_id`. DSN is a single value. Not supported for Sensei Cloud. |
+| `debit_adjustment_note` | string | | No `<`, `>`, `&`, or comma. Not supported for Sensei Cloud. |
+| `is_debit_adjustment_by_procedure` | `'true' \| 'false'` | | Open Dental, DSN, and WinOMS. WinOMS must send `'true'` when the section is posted. |
+| `debit_adjustment_transaction_sr_no` | string | | Transaction ids. Required when the debit adjustment is by procedure. Open Dental, DSN, and WinOMS. |
+| `debit_adjustment_provider` | string | | Provider id. Open Dental (required when posting) and Dentrix G6 onwards. DSN is a single value. |
 | `is_debit_adjustment_denial` | `'true' \| 'false'` | | WinOMS. Defaults to `'false'`. |
 | `debit_adjustment_payment_type_id` | string | | WinOMS debit-adjustment type code. Pairs with `debit_adjustment_type`. |
 | `debit_adjustment_cheque_no` | string | | WinOMS. Maximum 15 characters. Applied when the method is Check. |
@@ -404,6 +412,9 @@ Fields are optional on this shared type when Sikka marks them unsupported or opt
 | `debit_adjustment_credit_card` | string | | WinOMS. Required when the debit-adjustment method is Credit card, unless that section is a denial. |
 | `debit_adjustment_action` | string | | WinOMS. Pipe-separated, aligned with `debit_adjustment_transaction_sr_no`. |
 | `cheque_no` | string | | Mandatory for Tracker when the payment mode is Cheque. |
+| `bank_no` | string | | Not supported for Eaglesoft or Sensei Cloud. WinOMS maximum 15 characters, for Check, Electronic deposit, or Money order. DSN passes the value through. |
+| `bank_name` | string | | Mandatory for Tracker. Not supported for Eaglesoft, Sensei Cloud, or WinOMS. |
+| `direct_deposit_number` | string | | Mandatory for Tracker when the payment mode is Direct Deposit. Not supported for Eaglesoft, Sensei Cloud, or WinOMS. |
 | `guarantor_id` | string | | DSN. Guarantor id from the patients API. Passed through. |
 | `pay_to_provider` | string | | DSN doctor id the payment is credited to. |
 | `provider_id` | string | | Tracker, Dentrix, Eaglesoft, and Sensei Cloud (required on Sensei Cloud). |

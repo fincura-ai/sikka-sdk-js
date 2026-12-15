@@ -416,7 +416,7 @@ export type SikkaClaimPaymentRequest = {
    * non-zero unless the payment is a denial. DSN may leave this blank only
    * for a write-off-only or debit-adjustment-only command.
    */
-  payment_amount: string;
+  payment_amount?: string;
 
   /**
    * Whether the payment is allocated by procedure code ('true' or 'false').
@@ -727,8 +727,10 @@ export type SikkaClaimPaymentRequest = {
   /**
    * Whether to post a debit adjustment ('true' or 'false'). Not supported
    * for Tracker or Sensei Cloud. Eaglesoft rejects 'true'. Required for
-   * WinOMS (true or false, no default). When true, debit adjustment fields
-   * are required for DSN and WinOMS.
+   * WinOMS (true or false, no default); when true, the debit adjustment
+   * parameters below become required. DSN: when true, only
+   * debit_adjustment_amount is required, and the sum of its absolute
+   * values must be non-zero.
    */
   is_debit_adjustment_writeback?: 'false' | 'true';
 
@@ -736,7 +738,10 @@ export type SikkaClaimPaymentRequest = {
    * Debit adjustment amount, format xx.xx. Required when posting a debit
    * adjustment. Must be positive; Dentrix G6 onwards also allows 0. Sensei
    * Cloud allows a single value greater than 0. DSN accepts a negative
-   * value and posts the absolute amount.
+   * value and posts the absolute amount. WinOMS: required when
+   * is_debit_adjustment_writeback is 'true', unless
+   * is_debit_adjustment_denial is also 'true'. Pipe-separated, one value
+   * per debit_adjustment_transaction_sr_no, each non-zero.
    */
   debit_adjustment_amount?: string;
 
@@ -750,7 +755,12 @@ export type SikkaClaimPaymentRequest = {
   /**
    * Debit adjustment type id from payment_types with
    * is_debit_adjustment_type=true. Required for Open Dental when posting a
-   * debit adjustment. Not supported for Sensei Cloud.
+   * debit adjustment. WinOMS: required when is_debit_adjustment_writeback
+   * is 'true', and it must resolve with debit_adjustment_payment_type_id
+   * to the same active insurance payment type, which must be a debit
+   * adjustment type. DSN carries a single value (repeating the same value
+   * is accepted and collapsed; different values are rejected) and it must
+   * be an active debit adjustment type. Not supported for Sensei Cloud.
    */
   debit_adjustment_type?: string;
 
@@ -776,9 +786,12 @@ export type SikkaClaimPaymentRequest = {
 
   /**
    * Provider id for the debit adjustment. Required for Open Dental when
-   * posting a debit adjustment. Dentrix G6 onwards: pipe count must match
-   * debit_adjustment_amount. Open Dental and Dentrix G6 onwards. Not
-   * supported for Sensei Cloud or WinOMS.
+   * posting a debit adjustment. Supported for Open Dental and Dentrix G6
+   * onwards; for Dentrix G6 onwards the pipe count must match
+   * debit_adjustment_amount. DSN carries a single value: one adjustment
+   * transaction has one provider, and only the amount is split across
+   * procedures. Repeating the same value is accepted and collapsed;
+   * different values are rejected.
    */
   debit_adjustment_provider?: string;
 
