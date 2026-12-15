@@ -2,6 +2,14 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v2.0.0](https://github.com/fincura-ai/sikka-sdk-js/compare/14d05ce717624c867bec96b9fa04c7c887323789..v2.0.0) - 2026-12-15
+#### 🐛 Bug Fixes
+- align claim payment request with Sikka docs (FIN-764) (#13) - ([14d05ce](https://github.com/fincura-ai/sikka-sdk-js/commit/14d05ce717624c867bec96b9fa04c7c887323789)) - [@sylver](https://github.com/sylver)
+#### 🧹 Miscellaneous Chores
+- **(deps-dev)** Bump the minor development dependencies (#14) - ([c9c3345](https://github.com/fincura-ai/sikka-sdk-js/commit/c9c334595dcfd5c456f7464151ed93fcbcbc8092)) - [@sylver](https://github.com/sylver)
+
+- - -
+
 ## [v1.11.0](https://github.com/fincura-ai/sikka-sdk-js/compare/b0d715bc81a5e46c92054676ec001c6d759d44d5..v1.11.0) - 2026-08-11
 #### 🌟 Features
 - add data_sync_status endpoint (#12) - ([47d80b0](https://github.com/fincura-ai/sikka-sdk-js/commit/47d80b0e2dc03ec126d24bbf6da46f8a0658a2a0)) - [@louis-lamoureux](https://github.com/louis-lamoureux)
