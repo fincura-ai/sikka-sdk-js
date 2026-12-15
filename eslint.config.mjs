@@ -28,7 +28,7 @@ export const commonRules = {
   'perfectionist/sort-exports': [
     'error',
     {
-      newlinesBetween: 'always',
+      newlinesBetween: 1,
       order: 'asc',
       partitionByComment: true,
       partitionByNewLine: false,
@@ -47,12 +47,14 @@ export const commonRules = {
         'unknown',
       ],
       internalPattern: ['^@(core|shared|features|pages|components)/.+'],
-      newlinesBetween: 'always',
+      newlinesBetween: 1,
       order: 'asc',
       partitionByComment: true,
       partitionByNewLine: false,
       specialCharacters: 'keep',
-      tsconfigRootDir: '.',
+      tsconfig: {
+        rootDir: '.',
+      },
       type: 'natural',
     },
   ],
