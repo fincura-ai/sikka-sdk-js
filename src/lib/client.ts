@@ -246,7 +246,7 @@ export class SikkaClient {
      *   deductible: '0.00|0.00',
      *   write_off: '0.00|0.00',
      *   claim_payment_date: '2024-01-15',
-     *   payment_mode: 'EFT',
+     *   payment_mode: 'Insurance EFT',
      *   is_payment_by_procedure_code: 'true',
      *   note: 'Insurance payment',
      * });
@@ -261,7 +261,7 @@ export class SikkaClient {
     ): Promise<SikkaClaimPaymentResult> => {
       const response = await this.post<SikkaClaimPaymentResponse>(
         '/v4/claim_payment',
-        request as unknown as Record<string, unknown>,
+        request,
       );
       const writebackId = parseWritebackId(response.long_message);
       return { ...response, writeback_id: writebackId };
@@ -959,7 +959,7 @@ export class SikkaClient {
   /**
    * Make an authenticated POST request to the Sikka API.
    */
-  async post<T>(endpoint: string, body: Record<string, unknown>): Promise<T> {
+  async post<T>(endpoint: string, body: object): Promise<T> {
     const log = getLogger();
 
     await this.ensureAuthenticated();

@@ -668,6 +668,35 @@ describe('SikkaClient', () => {
       expect(sentBody.user).toBe('pms-user-1');
     });
 
+    it('should send a practice payment-type description and omit amounts the docs leave optional', async () => {
+      const paymentResponse = createClaimPaymentResponse();
+      mockFetch.mockResolvedValueOnce({
+        json: () => Promise.resolve(paymentResponse),
+        ok: true,
+      });
+
+      const request: SikkaClaimPaymentRequest = {
+        claim_sr_no: '123456',
+        impacts: 'Production',
+        is_payment_by_procedure_code: 'true',
+        payment_amount: '100.00|50.00',
+        payment_mode: 'Delta Dental EFT',
+        practice_id: 'practice-1',
+        transaction_sr_no: '789|790',
+      };
+
+      await client.claimPayment.post(request);
+
+      const lastCall = mockFetch.mock.calls[mockFetch.mock.calls.length - 1];
+      expect(lastCall[1].body).toBe(JSON.stringify(request));
+      const sentBody = JSON.parse(lastCall[1].body);
+      expect(sentBody.payment_mode).toBe('Delta Dental EFT');
+      expect(sentBody.impacts).toBe('Production');
+      expect(sentBody).not.toHaveProperty('deductible');
+      expect(sentBody).not.toHaveProperty('write_off');
+      expect(sentBody).not.toHaveProperty('claim_payment_date');
+    });
+
     it('should not serialize Eaglesoft fields when omitted (Dentrix payload unchanged)', async () => {
       const paymentResponse = createClaimPaymentResponse();
       mockFetch.mockResolvedValueOnce({

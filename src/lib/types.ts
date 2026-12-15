@@ -380,239 +380,255 @@ export type SikkaTransactionListResponse =
 // Claim Payment Types
 
 /**
- * Payment mode for posting payments
- */
-export type SikkaPaymentMode = 'Cash' | 'Check' | 'EFT';
-
-/**
- * Request body for posting a claim payment.
- * Uses pipe-delimited values for line item amounts when is_payment_by_procedure_code=true.
+ * Request body for POST /v4/claim_payment.
+ *
+ * A field is optional when the official docs mark it unsupported or optional
+ * on any PMS. True/false flags are the strings the published example sends.
+ * Pipe-delimited values apply when a payment or adjustment is per procedure.
+ *
+ * @see https://documenter.getpostman.com/view/1842814/TzCHCWFT#b36ebaae-bc33-41a8-9657-be4c28fd9819
  */
 export type SikkaClaimPaymentRequest = {
   /**
-   * The generic ID of the claim for which you want to post the payment.
+   * Generic ID of the claim. Must already exist.
    */
   claim_sr_no: string;
 
   /**
-   * The unique identifier for the practice.
+   * Practice identifier from the Practices API.
    */
   practice_id: string;
 
   /**
-   * The total payment amount (format: xx.xx).
-   * If is_payment_by_procedure_code=true, use pipe-delimited values (e.g., "100.00|50.00").
+   * Payment amount. The parameter text says format xx.x; other amounts on
+   * this request say xx.xx, and DSN allows at most two decimal places.
+   * Pipe-separated when is_payment_by_procedure_code is true.
+   * Tracker allows 0 if another value in the set is positive. Dentrix G6,
+   * Eaglesoft, and Sensei Cloud allow a non-negative value including 0.
+   * Open Dental allows positive, zero, and negative. WinOMS values must be
+   * non-zero unless the payment is a denial. DSN may leave this blank only
+   * for a write-off-only or debit-adjustment-only command.
    */
   payment_amount: string;
 
   /**
-   * Boolean flag indicating if the payment is allocated by procedure code.
-   * For Tracker, value should be true only as PMS does not support without procedure code.
+   * Whether the payment is allocated by procedure code ('true' or 'false').
+   * Tracker and WinOMS must send 'true'. Optional for Eaglesoft, Sensei
+   * Cloud (default false), and DSN (default is a lump-sum payment).
    */
-  is_payment_by_procedure_code: 'false' | 'true';
+  is_payment_by_procedure_code?: 'false' | 'true';
 
   /**
-   * The date of the payment (format: yyyy-MM-dd).
-   */
-  claim_payment_date: string;
-
-  /**
-   * The method of payment.
-   * Get valid modes from payment_types API with is_insurance_type=true.
-   */
-  payment_mode: SikkaPaymentMode;
-
-  /**
-   * The deductible amount (format: xx.xx). Pass "0" if no amount.
-   * PMS-specific formats:
-   * - Dentrix Enterprise/G6: pipe-delimited "standard|preventive|others" (e.g., "0|0|0")
-   * - Dentrix Ascend: pipe-delimited "major|preventive|basic|ortho" (e.g., "0|0|0|0")
-   * - Tracker: Not supported
-   */
-  deductible: string;
-
-  /**
-   * The write-off amount (format: xx.xx). Pass "0" if no amount.
-   * If is_payment_by_procedure_code=true, use pipe-delimited values.
-   * - Dentrix Ascend: write_off not allowed for is_payment_by_procedure_code=false, pass "0"
-   * - Tracker: Not supported
-   */
-  write_off: string;
-
-  /**
-   * The specific transaction ID(s) associated with the payment.
-   * Required only if is_payment_by_procedure_code=true.
-   * For multiple procedures, use pipe-delimited values (e.g., "123|124|125").
+   * Transaction id(s) for the payment. Pipe-separated for multiple
+   * procedures. Required when is_payment_by_procedure_code is true, and
+   * required for WinOMS.
    */
   transaction_sr_no?: string;
 
   /**
-   * Payment notes/remarks.
-   * Should not contain special characters (<, >, &, ,).
+   * Payment date, yyyy-MM-dd. Optional for Sensei Cloud (defaults to today;
+   * no future date), Eaglesoft, and DSN (defaults to the practice local
+   * date; no future date). Required for WinOMS, and a future date is not
+   * allowed there either.
+   */
+  claim_payment_date?: string;
+
+  /**
+   * Insurance payment type. Use the description value from payment_types
+   * with is_insurance_type=true. Not supported for Eaglesoft. DSN accepts
+   * this or a payment type id. WinOMS requires it to match payment_type_id
+   * on the same active insurance payment type.
+   */
+  payment_mode?: string;
+
+  /**
+   * Payment note. Must not contain <, >, &, or comma. Maximum length:
+   * Eaglesoft 50, Sensei Cloud 500, DSN 70, WinOMS 80.
    */
   note?: string;
 
   /**
-   * The credit adjustment type ID.
-   * Get from payment_types API with is_adjustment_type=true.
-   * Supported only for Dentrix Enterprise, Dentrix Ascend, and Dentrix G6+.
-   * Required if write_off value is negative in Dentrix Enterprise/Ascend.
+   * Deductible amount, format xx.xx. Pass 0 when there is no amount.
+   * Dentrix Enterprise and Dentrix G6 use pipe-separated integers
+   * standard|preventive|others (0|0|0 when empty). Optional for DSN.
+   * Not supported for Tracker, Eaglesoft, Sensei Cloud, or WinOMS.
+   */
+  deductible?: string;
+
+  /**
+   * Write-off amount, format xx.xx. Pass 0 when there is no amount.
+   * Dentrix G6 onwards uses pipe-separated values. Optional for Sensei
+   * Cloud (must be greater than 0 when supplied; requires adjustment_type)
+   * and DSN. Required for WinOMS when a write-off section is posted,
+   * unless that section is a denial. Not supported for Tracker or Eaglesoft.
+   */
+  write_off?: string;
+
+  /**
+   * Credit adjustment type: the description value from payment_types with
+   * is_adjustment_type=true. Supported for Dentrix Enterprise, Dentrix G6,
+   * Sensei Cloud, and DSN. Dentrix G6 pipe count must match write_off.
+   * Required in Dentrix Enterprise when the write-off value is negative,
+   * and in Sensei Cloud when an adjustment amount is greater than 0.
+   * Not supported for Tracker, Eaglesoft, or WinOMS.
    */
   adjustment_type?: string;
 
   /**
-   * The provider ID for the credit adjustment.
-   * Supported only for Dentrix G6+.
-   * Must match count of write_off values (pipe-delimited).
+   * Provider id for the credit adjustment. Dentrix G6 onwards only; pipe
+   * count must match write_off. Not supported for Eaglesoft, Sensei Cloud,
+   * or WinOMS.
    */
   credit_adjustment_provider?: string;
 
-  // ---------------------------------------------------------------------------
-  // Eaglesoft-specific fields
-  //
-  // The following fields are accepted only by the Eaglesoft writeback contract.
-  // Sending them on other PMSs (Dentrix, Open Dental, Tracker) is unsupported.
-  // Field names/accepted values are sourced from Sikka's developer portal and
-  // are pending written confirmation from Sikka support; treat as provisional.
-
   /**
-   * How the payment is booked in Eaglesoft. Required for Eaglesoft; when
-   * omitted Eaglesoft defaults the writeback to `Adjustment` rather than a
-   * collection. Likely values: `Collection` | `Adjustment`. Eaglesoft-only.
+   * What the payment affects in the Eaglesoft ledger. Allowed values are
+   * Production, Collection, and Adjustment. Eaglesoft only; omitted values
+   * default to Adjustment.
    */
-  impacts?: string;
+  impacts?: 'Adjustment' | 'Collection' | 'Production';
 
   /**
-   * Whether this call finalizes the claim in Eaglesoft. Defaults to `true`
-   * when omitted, which closes the claim after the first call — set `'false'`
-   * on every call except the last when a claim is posted across multiple
-   * provider groups. Eaglesoft-only.
+   * Whether this is the final payment on the claim ('true' or 'false').
+   * Default is true. Must be true when payment_amount is 0 and for any
+   * credit adjustment writeback. Eaglesoft, and DSN (only an explicit
+   * 'false' counts as false; a zero payment is refused when this is false
+   * and there is no non-zero write-off and no active debit adjustment).
    */
   is_final_payment?: 'false' | 'true';
 
   /**
-   * Boolean to trigger a credit adjustment (write-off) write-back in Eaglesoft.
-   * Eaglesoft uses this family instead of the Dentrix `write_off` /
-   * `adjustment_type` fields. Eaglesoft-only.
+   * Whether the writeback includes a credit adjustment ('true' or 'false').
+   * When 'true', the credit adjustment fields are required. Eaglesoft and
+   * WinOMS.
    */
   is_credit_adjustment_writeback?: 'false' | 'true';
 
   /**
-   * The credit adjustment (write-off) amount(s) for Eaglesoft (format: xx.xx).
-   * Pipe-delimited when applied per procedure. Eaglesoft-only.
-   */
-  credit_adjustment_amount?: string;
-
-  /**
-   * Transaction ID(s) the Eaglesoft credit adjustment applies to.
-   * Pipe-delimited when applied per procedure. Eaglesoft-only.
-   */
-  credit_adjustment_transaction_sr_no?: string;
-
-  /**
-   * The credit adjustment type ID for Eaglesoft.
-   * Get from payment_types API with is_adjustment_type=true. Eaglesoft-only.
-   */
-  credit_adjustment_type?: string;
-
-  /**
-   * Boolean for procedure-level credit adjustments in Eaglesoft.
-   * Set 'true' when credit_adjustment_* values are pipe-delimited per procedure.
-   * Required by Eaglesoft whenever is_credit_adjustment_writeback is 'true'.
-   * Symmetric to is_debit_adjustment_by_procedure. Eaglesoft-only.
+   * Whether the credit adjustment is per procedure ('true') or a bulk claim
+   * adjustment ('false'). Mandatory when is_credit_adjustment_writeback is
+   * true. WinOMS must send 'true'. Eaglesoft and WinOMS.
    */
   is_credit_adjustment_by_procedure?: 'false' | 'true';
 
   /**
-   * The PMS user the writeback is attributed to in Eaglesoft.
-   * Get from the pms_users API. Eaglesoft-only.
+   * Credit adjustment amount, format xx.xx. Pipe-separated and aligned with
+   * credit_adjustment_transaction_sr_no when applied per procedure.
+   * Mandatory when is_credit_adjustment_writeback is true. Eaglesoft, Sensei
+   * Cloud (optional there; must be greater than 0 when supplied), and WinOMS.
+   */
+  credit_adjustment_amount?: string;
+
+  /**
+   * Pipe-separated procedure ids the credit adjustment applies to. Required
+   * when is_credit_adjustment_by_procedure is true. Eaglesoft, Sensei Cloud,
+   * and WinOMS.
+   */
+  credit_adjustment_transaction_sr_no?: string;
+
+  /**
+   * Adjustment type for the credit adjustment. Eaglesoft: required when
+   * is_credit_adjustment_writeback is true, and it must exist in
+   * payment_types with is_adjustment_type=true. WinOMS: the description of
+   * an active insurance credit-adjustment payment type, required when the
+   * credit adjustment section is posted. Eaglesoft and WinOMS.
+   */
+  credit_adjustment_type?: string;
+
+  /**
+   * Active pms_users user_id the writeback is attributed to. Optional for
+   * Eaglesoft, required for WinOMS. DSN passes the value through.
    */
   user?: string;
 
   /**
-   * Boolean to trigger a debit adjustment write-back.
-   * Not supported for Tracker.
+   * Whether to post a debit adjustment ('true' or 'false'). Not supported
+   * for Tracker or Sensei Cloud. Eaglesoft rejects 'true'. Required for
+   * WinOMS (true or false, no default). When true, debit adjustment fields
+   * are required for DSN and WinOMS.
    */
   is_debit_adjustment_writeback?: 'false' | 'true';
 
   /**
-   * The amount for the debit adjustment (format: xx.xx).
-   * Required only if performing debit adjustment write-back.
-   * Must be positive (Dentrix G6+ allows 0).
+   * Debit adjustment amount, format xx.xx. Required when posting a debit
+   * adjustment. Must be positive; Dentrix G6 onwards also allows 0. Sensei
+   * Cloud allows a single value greater than 0. DSN accepts a negative
+   * value and posts the absolute amount.
    */
   debit_adjustment_amount?: string;
 
   /**
-   * Date of the debit adjustment (format: yyyy-MM-dd).
-   * Required for Open Dental PMS if performing debit adjustment write-back.
-   * Not supported for Dentrix Ascend.
+   * Debit adjustment date, yyyy-MM-dd. Required for Open Dental and WinOMS
+   * when posting a debit adjustment. No future date for DSN or WinOMS.
+   * Not supported for Sensei Cloud.
    */
   debit_adjustment_date?: string;
 
   /**
-   * The debit adjustment type ID.
-   * Get from payment_types API with is_debit_adjustment_type=true.
-   * Required for Open Dental and Dentrix Ascend if performing debit adjustment write-back.
+   * Debit adjustment type id from payment_types with
+   * is_debit_adjustment_type=true. Required for Open Dental when posting a
+   * debit adjustment. Not supported for Sensei Cloud.
    */
   debit_adjustment_type?: string;
 
   /**
-   * Notes for the debit adjustment.
-   * Must not contain special characters (<, >, &, ,).
-   * Not supported for Dentrix Ascend.
+   * Debit adjustment note. Must not contain <, >, &, or comma. DSN maximum
+   * 70 characters; WinOMS maximum 80. Not supported for Sensei Cloud.
    */
   debit_adjustment_note?: string;
 
   /**
-   * Boolean for procedure-level debit adjustments.
-   * Supported for Open Dental only.
-   * If true, debit_adjustment_amount, debit_adjustment_transaction_sr_no,
-   * debit_adjustment_provider, and debit_adjustment_type must have matching counts (pipe-delimited).
+   * Whether the debit adjustment is per procedure ('true' or 'false').
+   * Open Dental and DSN: when true, amount, transaction id, provider, and
+   * type must share a pipe count. WinOMS must send 'true' when the debit
+   * adjustment section is posted.
    */
   is_debit_adjustment_by_procedure?: 'false' | 'true';
 
   /**
-   * Transaction ID(s) for the debit adjustment.
-   * Required if is_debit_adjustment_by_procedure=true.
-   * Supported for Open Dental only.
+   * Transaction id(s) for the debit adjustment. Required when
+   * is_debit_adjustment_by_procedure is true. Open Dental, DSN, and WinOMS.
    */
   debit_adjustment_transaction_sr_no?: string;
 
   /**
-   * The provider ID for the debit adjustment.
-   * Required for Open Dental if performing debit adjustment write-back.
-   * For Dentrix G6+, must match count of debit_adjustment_amount (pipe-delimited).
+   * Provider id for the debit adjustment. Required for Open Dental when
+   * posting a debit adjustment. Dentrix G6 onwards: pipe count must match
+   * debit_adjustment_amount. Open Dental and Dentrix G6 onwards. Not
+   * supported for Sensei Cloud or WinOMS.
    */
   debit_adjustment_provider?: string;
 
   /**
-   * The cheque number.
-   * Mandatory if payment mode is Cheque for Tracker.
+   * Cheque number. Mandatory for Tracker when the payment mode is Cheque.
+   * Maximum length: Eaglesoft 24, Sensei Cloud 50, WinOMS 15 (WinOMS checks
+   * length only for Check, Electronic deposit, or Money order).
    */
   cheque_no?: string;
 
   /**
-   * The bank number.
+   * Bank number. Not supported for Eaglesoft or Sensei Cloud. WinOMS maximum
+   * 15 characters, and only when the method is Check, Electronic deposit, or
+   * Money order. DSN passes the value through.
    */
   bank_no?: string;
 
   /**
-   * The name of the bank.
-   * Mandatory for Tracker.
-   * Get using writeback_details API with category=bank name and writeback_type=claim_payment.
+   * Bank name from writeback_details (category=bank name,
+   * writeback_type=claim_payment). Mandatory for Tracker. Not supported for
+   * Eaglesoft, Sensei Cloud, or WinOMS.
    */
   bank_name?: string;
 
   /**
-   * The direct deposit reference number.
-   * Mandatory if payment mode is Direct Deposit for Tracker.
+   * Direct deposit reference. Mandatory for Tracker when the payment mode is
+   * Direct Deposit. Not supported for Eaglesoft, Sensei Cloud, or WinOMS.
    */
   direct_deposit_number?: string;
 
   /**
-   * The provider ID.
-   * Get using providers API.
-   * Supported only for Tracker and Dentrix PMS.
+   * Provider id from the providers API. Tracker, Dentrix, Eaglesoft, and
+   * Sensei Cloud. Required for Sensei Cloud, and the provider must be active.
    */
   provider_id?: string;
 };
