@@ -400,6 +400,13 @@ export type SikkaClaimPaymentRequest = {
   practice_id: string;
 
   /**
+   * Patient id. Must be the patient on claim_sr_no. The parameter note
+   * lists Sensei Cloud only, where it is required. The DSN overview also
+   * lists it as required.
+   */
+  patient_id?: string;
+
+  /**
    * Payment amount. The parameter text says format xx.x; other amounts on
    * this request say xx.xx, and DSN allows at most two decimal places.
    * Pipe-separated when is_payment_by_procedure_code is true.
@@ -442,6 +449,62 @@ export type SikkaClaimPaymentRequest = {
   payment_mode?: string;
 
   /**
+   * Insurance payment type code from payment_types (is_insurance_type=true,
+   * code field). Sensei Cloud, WinOMS, and DSN. Required for WinOMS, where
+   * it must match payment_mode on the same active payment type (not an
+   * adjustment type). DSN resolves payment_mode first and uses this only
+   * when payment_mode does not resolve.
+   */
+  payment_type_id?: string;
+
+  /**
+   * Payment method for the insurance payment. WinOMS. Required unless
+   * is_denial is 'true'. Allowed values are Cash, Credit card, Check,
+   * Electronic deposit, and Money order, checked against writeback_details
+   * (category=Method, writeback_type=claim_payment).
+   */
+  method?:
+    | 'Cash'
+    | 'Check'
+    | 'Credit card'
+    | 'Electronic deposit'
+    | 'Money order';
+
+  /**
+   * Credit card type from writeback_details (category=Credit Card,
+   * writeback_type=claim_payment). WinOMS. Required when method is
+   * 'Credit card', unless that section is a denial. Not updated for any
+   * other method.
+   */
+  credit_card?: string;
+
+  /**
+   * Per-procedure action, pipe-separated and aligned with
+   * transaction_sr_no. WinOMS. Each non-blank value is checked against
+   * writeback_details (category=Action, writeback_type=claim_payment).
+   * A blank position and the literal 'No Action' both mean no action.
+   * 'Bill Next Policy' is accepted only when that procedure is already
+   * eligible to bill the next policy. Omitted means 'No Action' for every
+   * procedure.
+   */
+  action?: string;
+
+  /**
+   * Billing category from writeback_details (category=Billing Category,
+   * writeback_type=claim_payment). Required for WinOMS.
+   */
+  billing_category?: string;
+
+  /**
+   * Whether the insurance payment is a denial ('true' or 'false'). WinOMS.
+   * Defaults to 'false'; a blank value is treated as false. When 'true',
+   * payment_amount, method, cheque_no, bank_no, and credit_card stop being
+   * mandatory, and 0.00 is posted per procedure. The write-off and
+   * adjustment sections use their own denial flags.
+   */
+  is_denial?: 'false' | 'true';
+
+  /**
    * Payment note. Must not contain <, >, &, or comma. Maximum length:
    * Eaglesoft 50, Sensei Cloud 500, DSN 70, WinOMS 80.
    */
@@ -463,6 +526,91 @@ export type SikkaClaimPaymentRequest = {
    * unless that section is a denial. Not supported for Tracker or Eaglesoft.
    */
   write_off?: string;
+
+  /**
+   * Pipe-separated transaction ids for a per-procedure write-off. Each must
+   * be a charge on claim_sr_no. Sensei Cloud: required when write_off has
+   * multiple values, and the counts must match. WinOMS: required when
+   * is_write_off_writeback is 'true'.
+   */
+  write_off_transaction_sr_no?: string;
+
+  /**
+   * Whether the write-off section is posted ('true' or 'false'). WinOMS.
+   * Must be supplied there; there is no default. When 'true', write_off_date,
+   * write_off_payment_mode, write_off_payment_type_id,
+   * write_off_transaction_sr_no, and write_off are required.
+   */
+  is_write_off_writeback?: 'false' | 'true';
+
+  /**
+   * Whether the write-off is a denial ('true' or 'false'). WinOMS. Defaults
+   * to 'false'. Only meaningful when is_write_off_writeback is 'true'. When
+   * 'true', write_off, write_off_method, write_off_cheque_no,
+   * write_off_bank_no, and write_off_credit_card stop being mandatory.
+   */
+  is_write_off_denial?: 'false' | 'true';
+
+  /**
+   * Write-off date, yyyy-MM-dd. WinOMS. A future date is not allowed.
+   * Required when is_write_off_writeback is 'true'.
+   */
+  write_off_date?: string;
+
+  /**
+   * Write-off payment-type description from payment_types
+   * (is_insurance_type=true). WinOMS. Required when is_write_off_writeback
+   * is 'true'. Must match write_off_payment_type_id on the same active
+   * insurance payment type, and that type must be an adjustment type.
+   */
+  write_off_payment_mode?: string;
+
+  /**
+   * Write-off payment-type code from payment_types (is_insurance_type=true,
+   * code field). WinOMS. Required when is_write_off_writeback is 'true'.
+   * Must match write_off_payment_mode.
+   */
+  write_off_payment_type_id?: string;
+
+  /**
+   * Cheque number for the write-off. Maximum 15 characters. WinOMS. The
+   * parameter note applies it when write_off_method is Check, Electronic
+   * deposit, or Money order.
+   */
+  write_off_cheque_no?: string;
+
+  /**
+   * Bank number for the write-off. Maximum 15 characters. WinOMS. The
+   * parameter note applies it when write_off_method is Check, Electronic
+   * deposit, or Money order.
+   */
+  write_off_bank_no?: string;
+
+  /**
+   * Note for the write-off. Maximum 80 characters. WinOMS.
+   */
+  write_off_note?: string;
+
+  /**
+   * Payment method for the write-off. WinOMS. Applies when the write-off
+   * payment type is a refundable debit adjustment. Not applicable for a
+   * credit adjustment type or a non-refund debit adjustment type. The
+   * method matrix limits that refundable case to Credit card or Check; the
+   * cheque and bank notes also name Electronic deposit and Money order.
+   */
+  write_off_method?: string;
+
+  /**
+   * Credit card type for the write-off. WinOMS. Required when
+   * write_off_method is 'Credit card', unless is_write_off_denial is 'true'.
+   */
+  write_off_credit_card?: string;
+
+  /**
+   * Per-procedure action for the write-off, pipe-separated and aligned with
+   * write_off_transaction_sr_no. WinOMS. Same rules and value list as action.
+   */
+  write_off_action?: string;
 
   /**
    * Credit adjustment type: the description value from payment_types with
@@ -536,6 +684,41 @@ export type SikkaClaimPaymentRequest = {
   credit_adjustment_type?: string;
 
   /**
+   * Free-text note for the credit adjustment. Eaglesoft maximum 42
+   * characters. WinOMS maximum 80 characters.
+   */
+  credit_adjustment_note?: string;
+
+  /**
+   * Whether the credit adjustment is a denial ('true' or 'false'). WinOMS.
+   * Defaults to 'false'. Only meaningful when is_credit_adjustment_writeback
+   * is 'true'.
+   */
+  is_credit_adjustment_denial?: 'false' | 'true';
+
+  /**
+   * Credit adjustment date, yyyy-MM-dd. WinOMS. A future date is not allowed.
+   * Required when is_credit_adjustment_writeback is 'true'.
+   */
+  credit_adjustment_date?: string;
+
+  /**
+   * Credit-adjustment payment-type code from payment_types
+   * (is_insurance_type=true, code field). WinOMS. Required when
+   * is_credit_adjustment_writeback is 'true'. Must match
+   * credit_adjustment_type on the same active insurance payment type, and
+   * that type must be a credit adjustment type.
+   */
+  credit_adjustment_payment_type_id?: string;
+
+  /**
+   * Per-procedure action for the credit adjustment, pipe-separated and
+   * aligned with credit_adjustment_transaction_sr_no. WinOMS. Same rules
+   * and value list as action.
+   */
+  credit_adjustment_action?: string;
+
+  /**
    * Active pms_users user_id the writeback is attributed to. Optional for
    * Eaglesoft, required for WinOMS. DSN passes the value through.
    */
@@ -600,6 +783,58 @@ export type SikkaClaimPaymentRequest = {
   debit_adjustment_provider?: string;
 
   /**
+   * Whether the debit adjustment is a denial ('true' or 'false'). WinOMS.
+   * Defaults to 'false'. Only meaningful when is_debit_adjustment_writeback
+   * is 'true'.
+   */
+  is_debit_adjustment_denial?: 'false' | 'true';
+
+  /**
+   * Debit-adjustment payment-type code from payment_types
+   * (is_insurance_type=true, code field). WinOMS. Required when
+   * is_debit_adjustment_writeback is 'true'. Must match
+   * debit_adjustment_type on the same active insurance payment type, and
+   * that type must be a debit adjustment type.
+   */
+  debit_adjustment_payment_type_id?: string;
+
+  /**
+   * Cheque number for the debit adjustment. Maximum 15 characters. WinOMS.
+   * Applied only when debit_adjustment_method is 'Check'. Not updated for
+   * Credit card.
+   */
+  debit_adjustment_cheque_no?: string;
+
+  /**
+   * Bank number for the debit adjustment. Maximum 15 characters. WinOMS.
+   * Applied only when debit_adjustment_method is 'Check'. Not updated for
+   * Credit card.
+   */
+  debit_adjustment_bank_no?: string;
+
+  /**
+   * Payment method for the debit adjustment. WinOMS. Required when the
+   * debit adjustment type is refundable, unless is_debit_adjustment_denial
+   * is 'true'. Only 'Credit card' or 'Check' is accepted. Not applicable
+   * when the type is not refundable.
+   */
+  debit_adjustment_method?: 'Check' | 'Credit card';
+
+  /**
+   * Credit card type for the debit adjustment. WinOMS. Required when
+   * debit_adjustment_method is 'Credit card', unless
+   * is_debit_adjustment_denial is 'true'.
+   */
+  debit_adjustment_credit_card?: string;
+
+  /**
+   * Per-procedure action for the debit adjustment, pipe-separated and
+   * aligned with debit_adjustment_transaction_sr_no. WinOMS. Same rules
+   * and value list as action.
+   */
+  debit_adjustment_action?: string;
+
+  /**
    * Cheque number. Mandatory for Tracker when the payment mode is Cheque.
    * Maximum length: Eaglesoft 24, Sensei Cloud 50, WinOMS 15 (WinOMS checks
    * length only for Check, Electronic deposit, or Money order).
@@ -625,6 +860,19 @@ export type SikkaClaimPaymentRequest = {
    * Direct Deposit. Not supported for Eaglesoft, Sensei Cloud, or WinOMS.
    */
   direct_deposit_number?: string;
+
+  /**
+   * Guarantor (account holder) id from the patients API. DSN. Passed
+   * through; an unusable value is reported by writeback_status, not in the
+   * claim_payment response.
+   */
+  guarantor_id?: string;
+
+  /**
+   * Provider the payment is credited to (DSN doctor id). DSN only. An
+   * unknown provider fails at writeback, not in the API response.
+   */
+  pay_to_provider?: string;
 
   /**
    * Provider id from the providers API. Tracker, Dentrix, Eaglesoft, and

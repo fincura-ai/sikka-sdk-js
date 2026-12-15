@@ -733,6 +733,49 @@ describe('SikkaClient', () => {
       expect(sentBody).not.toHaveProperty('credit_adjustment_type');
       expect(sentBody).not.toHaveProperty('user');
     });
+
+    it('should send a WinOMS claim payment body unchanged', async () => {
+      const paymentResponse = createClaimPaymentResponse();
+      mockFetch.mockResolvedValueOnce({
+        json: () => Promise.resolve(paymentResponse),
+        ok: true,
+      });
+
+      const request: SikkaClaimPaymentRequest = {
+        billing_category: 'Insurance',
+        claim_payment_date: '2024-01-15',
+        claim_sr_no: '123456',
+        credit_adjustment_note: 'contractual credit',
+        is_credit_adjustment_by_procedure: 'true',
+        is_credit_adjustment_denial: 'false',
+        is_credit_adjustment_writeback: 'false',
+        is_debit_adjustment_denial: 'false',
+        is_debit_adjustment_writeback: 'false',
+        is_denial: 'false',
+        is_payment_by_procedure_code: 'true',
+        is_write_off_denial: 'false',
+        is_write_off_writeback: 'true',
+        method: 'Check',
+        payment_amount: '100.00|50.00',
+        payment_mode: 'Insurance Check',
+        payment_type_id: 'INS-CHK',
+        practice_id: 'practice-1',
+        transaction_sr_no: '789|790',
+        user: 'pms-user-1',
+        write_off: '10.00|5.00',
+        write_off_date: '2024-01-15',
+        write_off_method: 'Check',
+        write_off_note: 'contractual',
+        write_off_payment_mode: 'Write Off',
+        write_off_payment_type_id: 'WO-1',
+        write_off_transaction_sr_no: '789|790',
+      };
+
+      await client.claimPayment.post(request);
+
+      const lastCall = mockFetch.mock.calls[mockFetch.mock.calls.length - 1];
+      expect(lastCall[1].body).toBe(JSON.stringify(request));
+    });
   });
 
   describe('writebackStatus.get', () => {
